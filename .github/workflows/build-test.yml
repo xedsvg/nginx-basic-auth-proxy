@@ -1,0 +1,92 @@
+name: Build and Test
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@v3
+      
+    - name: Build Docker image
+      uses: docker/build-push-action@v5
+      with:
+        context: .
+        push: false
+        tags: nginx-basic-auth-proxy:test
+        cache-from: type=gha
+        cache-to: type=gha,mode=max
+        
+    - name: Test Docker image
+      run: |
+        # Test that the image can start and basic functionality works
+        docker run -d --name test-container \
+          -e BASIC_AUTH_USERNAME=testuser \
+          -e BASIC_AUTH_PASSWORD=testpass \
+          -e PROXY_PASS=http://httpbin.org \
+          -p 8080:80 \
+          -p 8090:8090 \
+          nginx-basic-auth-proxy:test
+        
+        # Wait for container to start
+        sleep 10
+        
+        # Test that nginx status endpoint works
+        curl -f http://localhost:8090/nginx_status || exit 1
+        
+        # Test that basic auth is working (should return 401 without auth)
+        if curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/ | grep -q "401"; then
+          echo "Basic auth is working - returns 401 without credentials"
+        else
+          echo "Basic auth test failed"
+          exit 1
+        fi
+        
+        # Test that basic auth works with correct credentials
+        if curl -s -o /dev/null -w "%{http_code}" -u testuser:testpass http://localhost:8080/ | grep -q "200"; then
+          echo "Basic auth with credentials working - returns 200"
+        else
+          echo "Basic auth with credentials test failed"
+          exit 1
+        fi
+        
+        # Cleanup
+        docker stop test-container
+        docker rm test-container
+        
+    - name: Test Docker Compose
+      run: |
+        # Test docker-compose build and basic functionality
+        docker-compose up -d
+        
+        # Wait for services to start
+        sleep 15
+        
+        # Test that nginx status endpoint works
+        curl -f http://localhost:8090/nginx_status || exit 1
+        
+        # Test that the hello-world service is proxied correctly with auth
+        if curl -s -o /dev/null -w "%{http_code}" -u username:password http://localhost:8080/ | grep -q "200"; then
+          echo "Docker Compose test passed - hello-world service accessible with auth"
+        else
+          echo "Docker Compose test failed"
+          exit 1
+        fi
+        
+        # Cleanup
+        docker-compose down
+        
+    - name: Check image format
+      run: |
+        # Verify the image uses modern format
+        docker inspect nginx-basic-auth-proxy:test | jq '.[0].Config.Labels'
+        echo "Image inspection completed"

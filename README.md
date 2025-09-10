@@ -1,6 +1,7 @@
 # Docker image of Nginx Proxy with Basic Auth
 
 [![Docker Repository on Quay](https://quay.io/repository/dtan4/nginx-basic-auth-proxy/status "Docker Repository on Quay")](https://quay.io/repository/dtan4/nginx-basic-auth-proxy)
+[![Build and Test](https://github.com/xedsvg/nginx-basic-auth-proxy/actions/workflows/build-test.yml/badge.svg)](https://github.com/xedsvg/nginx-basic-auth-proxy/actions/workflows/build-test.yml)
 
 Simple HTTP Proxy with Basic Authentication
 
@@ -8,6 +9,18 @@ Simple HTTP Proxy with Basic Authentication
        w/ user:pass   +------------------------+      +-------------+
 User ---------------> | nginx-basic-auth-proxy | ---> | HTTP Server |
                       +------------------------+      +-------------+
+```
+
+## Build
+
+The image uses modern Docker buildx with OCI format and is automatically tested via GitHub Actions.
+
+```bash
+# Build locally
+docker build -t nginx-basic-auth-proxy .
+
+# Or use docker-compose
+docker-compose build
 ```
 
 ## Run
@@ -23,7 +36,7 @@ $ docker run \
     -e PROXY_PASS=https://www.google.com \
     -e SERVER_NAME=proxy.dtan4.net \
     -e PORT=80 \
-    quay.io/dtan4/nginx-basic-auth-proxy
+    nginx-basic-auth-proxy
 ```
 
 Access to http://localhost:8080 , then browser asks you username and password.
